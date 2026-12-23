@@ -202,7 +202,7 @@ class Subscription(Document):
 
 					# For cases where trial period is for an entire billing interval
 					if getdate(self.next_billing_period_end) < getdate(date):
-						_current_invoice_end = add_to_date(date, **billing_cycle_info)
+						_current_invoice_end = self.get_billing_cycle_end(date, billing_cycle_info)
 				else:
 					_current_invoice_end = add_to_date(date, **billing_cycle_info)
 			else:
@@ -221,6 +221,23 @@ class Subscription(Document):
 				_current_invoice_end = self.end_date
 
 		return _current_invoice_end
+
+	def get_billing_cycle_end(self, date: DateTimeLikeObject, billing_cycle_info: dict) -> DateTimeLikeObject:
+		"""Return the end of the billing cycle, keeping a billing day of 29, 30 or 31 after a shorter month."""
+		cycle_end = getdate(add_to_date(date, **billing_cycle_info))
+		if "months" not in billing_cycle_info and "years" not in billing_cycle_info:
+			return cycle_end
+
+		first_day = getdate(self.start_date)
+		if self.trial_period_end and getdate(self.trial_period_end) > first_day:
+			first_day = add_days(getdate(self.trial_period_end), 1)
+
+		days_lost = first_day.day - getdate(date).day
+		if days_lost <= 0 or getdate(date) != getdate(get_last_day(date)):
+			return cycle_end
+
+		next_start = add_days(cycle_end, 1)
+		return add_days(min(add_days(next_start, days_lost), getdate(get_last_day(next_start))), -1)
 
 	@staticmethod
 	def validate_plans_billing_cycle(billing_cycle_data: list[dict[str, str]]) -> None:
