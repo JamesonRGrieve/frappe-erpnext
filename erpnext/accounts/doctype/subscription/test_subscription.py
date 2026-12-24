@@ -1160,6 +1160,41 @@ class TestSubscription(ERPNextTestSuite):
 		# Without a company the item fallback is skipped.
 		self.assertNotIn("cost_center", get_plan_dimensions("_Test Sub Plan No CC"))
 
+	@ERPNextTestSuite.change_settings("Selling Settings", {"selling_price_list": "_Test Price List"})
+	def test_invoice_uses_the_price_list_of_the_customer(self):
+		price_list = frappe.get_doc(
+			{
+				"doctype": "Price List",
+				"price_list_name": "_Test Subscription Price List",
+				"currency": "INR",
+				"selling": 1,
+			}
+		).insert()
+		frappe.get_doc(
+			{
+				"doctype": "Item Price",
+				"item_code": "_Test Non Stock Item",
+				"price_list": price_list.name,
+				"price_list_rate": 100,
+			}
+		).insert()
+		customer = frappe.get_doc("Customer", "_Test Customer")
+		customer.default_price_list = price_list.name
+		customer.save()
+		create_plan(plan_name="_Test Plan Below List Price", cost=80, currency="INR")
+
+		subscription = create_subscription(
+			start_date=nowdate(),
+			generate_invoice_at="Prepaid (bill at period start)",
+			plans=[{"plan": "_Test Plan Below List Price", "qty": 1}],
+		)
+		subscription.process(nowdate())
+
+		invoice = frappe.get_doc("Sales Invoice", {"subscription": subscription.name})
+		self.assertEqual(invoice.selling_price_list, price_list.name)
+		self.assertEqual(invoice.items[0].price_list_rate, 100)
+		self.assertEqual(invoice.items[0].rate, 80)
+
 
 def make_full_credit_note(invoice_name):
 	from erpnext.accounts.doctype.sales_invoice.mapper import make_sales_return

@@ -27,6 +27,7 @@ from erpnext.accounts.doctype.accounting_dimension.accounting_dimension import (
 	get_accounting_dimensions,
 )
 from erpnext.accounts.doctype.subscription_plan.subscription_plan import get_plan_rate
+from erpnext.accounts.party import get_default_price_list
 from erpnext.stock.doctype.item.item import get_item_defaults
 
 
@@ -521,6 +522,11 @@ class Subscription(Document):
 		return min(getdate(to_date or self.next_billing_period_end), getdate(self.next_billing_period_end))
 
 	def _set_invoice_party(self, invoice: Document) -> None:
+		# new_doc fills in the price list of Selling or Buying Settings
+		if price_list := get_default_price_list(frappe.get_cached_doc(self.party_type, self.party)):
+			fieldname = "selling_price_list" if self.party_type == "Customer" else "buying_price_list"
+			invoice.set(fieldname, price_list)
+
 		if self.invoice_document_type == "Sales Invoice":
 			invoice.customer = self.party
 			return
