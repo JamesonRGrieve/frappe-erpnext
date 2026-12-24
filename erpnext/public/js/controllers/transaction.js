@@ -2006,7 +2006,9 @@ erpnext.TransactionController = class TransactionController extends erpnext.taxe
 
 		var company_currency = this.get_company_currency();
 
+		// labels and visibility are kept per document, so another document needs them set again
 		if (
+			this._last_docname === this.frm.doc.name &&
 			this._last_currency === this.frm.doc.currency &&
 			this._last_price_list_currency === this.frm.doc.price_list_currency &&
 			this._last_party_account_currency === this.frm.doc.party_account_currency &&
@@ -2015,6 +2017,7 @@ erpnext.TransactionController = class TransactionController extends erpnext.taxe
 			return;
 		}
 
+		this._last_docname = this.frm.doc.name;
 		this._last_currency = this.frm.doc.currency;
 		this._last_price_list_currency = this.frm.doc.price_list_currency;
 		this._last_party_account_currency = this.frm.doc.party_account_currency;
